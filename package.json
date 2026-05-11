@@ -1,0 +1,21 @@
+{
+  "name": "compass-ai",
+  "version": "1.0.0",
+  "description": "AI chief of staff for startups — built on OpenClaw",
+  "bin": {
+    "compass": "./bin/compass.js"
+  },
+  "files": [
+    "bin/",
+    "skills/",
+    "compass-boot.md"
+  ],
+  "dependencies": {
+    "openclaw": "latest"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["ai", "chief-of-staff", "telegram", "slack", "openclaw"],
+  "license": "MIT"
+}
