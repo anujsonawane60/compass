@@ -75,7 +75,7 @@ async function init() {
   const dailyTime      = await ask(rl, 'Daily standup time (HH:MM, 24h)', '09:00');
   const weeklyDay      = await ask(rl, 'Weekly review day (MON-SUN)', 'MON');
   const weeklyTime     = await ask(rl, 'Weekly review time (HH:MM, 24h)', '08:00');
-  const founderName    = await ask(rl, 'Your name (for Compass memory)', 'Manas');
+  const founderName    = await ask(rl, 'Your name (for Compass memory)');
 
   rl.close();
 
