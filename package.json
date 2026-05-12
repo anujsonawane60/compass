@@ -1,13 +1,14 @@
 {
   "name": "compass-ai",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "AI chief of staff for startups — built on OpenClaw",
   "bin": {
     "compass": "./bin/compass.js"
   },
   "files": [
     "bin/",
-    "skills/"
+    "skills/",
+    "migrations/"
   ],
   "dependencies": {
     "openclaw": "latest"

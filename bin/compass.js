@@ -7,20 +7,27 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const PACKAGE_DIR  = path.join(__dirname, '..');
-const OPENCLAW_DIR = path.join(os.homedir(), '.openclaw');
+const migrations = require('../migrations/index.js');
+const pkg = require('../package.json');
+
+const PACKAGE_DIR   = path.join(__dirname, '..');
+const OPENCLAW_DIR  = path.join(os.homedir(), '.openclaw');
 const WORKSPACE_DIR = path.join(OPENCLAW_DIR, 'compass');
-const STATE_DIR    = path.join(WORKSPACE_DIR, 'state');
-const BOOT_MD      = path.join(WORKSPACE_DIR, 'boot.md');
-const SKILLS_SRC   = path.join(PACKAGE_DIR, 'skills');
+const STATE_DIR     = path.join(WORKSPACE_DIR, 'state');
+const BOOT_MD       = path.join(WORKSPACE_DIR, 'boot.md');
+const SKILLS_SRC    = path.join(PACKAGE_DIR, 'skills');
 
 const cmd = process.argv[2];
 
 switch (cmd) {
-  case 'init':   init().catch(err => { console.error('\n  Error:', err.message); process.exit(1); }); break;
-  case 'start':  start(); break;
-  case 'report': report(); break;
-  default:       help(); break;
+  case 'init':      init().catch(err => { console.error('\n  Error:', err.message); process.exit(1); }); break;
+  case 'start':     start(); break;
+  case 'report':    report(); break;
+  case 'migrate':   runMigrate(); break;
+  case 'rollback':  migrations.rollback(); break;
+  case 'doctor':    migrations.doctor(); break;
+  case 'version':   showVersion(); break;
+  default:          help(); break;
 }
 
 // ── helpers ──────────────────────────────────────────────────────────────────
@@ -197,6 +204,10 @@ Phase 1: read Telegram, extract signal, maintain state files, report to Slack.
 
   copyDir(SKILLS_SRC, path.join(WORKSPACE_DIR, 'skills'));
 
+  // ── Write version file ────────────────────────────────────────────────────
+
+  migrations.initVersion(pkg.version);
+
   // ── Cron jobs (Linux only) ────────────────────────────────────────────────
 
   if (process.platform === 'linux') {
@@ -207,17 +218,20 @@ Phase 1: read Telegram, extract signal, maintain state files, report to Slack.
 
   console.log('  ✅  Config written to', OPENCLAW_DIR);
   console.log('  ✅  State files created in', STATE_DIR);
+  console.log('  ✅  Schema version:', migrations.CURRENT_SCHEMA);
   console.log('\n─────────────────────────────────────────');
   console.log('  Compass is ready.\n');
   console.log('  Start:          compass start');
   console.log('  Daily report:   compass report --type daily');
   console.log('  Weekly report:  compass report --type weekly');
+  console.log('  Health check:   compass doctor');
   console.log('\n  Next: open Telegram → find your bot → send /start\n');
 }
 
 // ── start ─────────────────────────────────────────────────────────────────────
 
 function start() {
+  migrations.checkVersion(); // warn if schema is outdated, then continue
   console.log('🧭  Starting Compass...');
   runOpenClaw('start', '--headless');
 }
@@ -234,6 +248,30 @@ function report() {
   runOpenClaw('run', 'compass-report', '--type', type);
 }
 
+// ── migrate ───────────────────────────────────────────────────────────────────
+
+function runMigrate() {
+  const dry = process.argv.includes('--dry');
+  migrations.migrate({ dry }).catch(err => {
+    console.error('\n  Migration error:', err.message, '\n');
+    process.exit(1);
+  });
+}
+
+// ── version ───────────────────────────────────────────────────────────────────
+
+function showVersion() {
+  const versionData = migrations.readVersion();
+  console.log(`\n🧭  compass-ai v${pkg.version}`);
+  console.log(`   Schema:   v${versionData ? versionData.schemaVersion : '?'} / current v${migrations.CURRENT_SCHEMA}`);
+  console.log(`   State:    ${STATE_DIR}`);
+  console.log(`   Config:   ${OPENCLAW_DIR}`);
+  if (versionData?.lastMigratedAt) {
+    console.log(`   Migrated: ${versionData.lastMigratedAt}`);
+  }
+  console.log('');
+}
+
 // ── help ──────────────────────────────────────────────────────────────────────
 
 function help() {
@@ -245,6 +283,13 @@ Usage:
   compass start                      Start the Compass agent
   compass report --type daily        Trigger a daily standup report
   compass report --type weekly       Trigger a weekly review report
+
+Maintenance:
+  compass migrate                    Run pending schema migrations
+  compass migrate --dry              Preview migrations without applying
+  compass rollback                   Restore state from the last backup
+  compass doctor                     Full health check
+  compass version                    Show version and schema info
 `);
 }
 
@@ -318,13 +363,14 @@ Slack:
 `;
 }
 
-function copyDir(src, dest) {
+function copyDir(src, dest, exclude = []) {
   if (!fs.existsSync(src)) return;
   fs.mkdirSync(dest, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    if (exclude.includes(entry.name)) continue;
     const srcPath  = path.join(src, entry.name);
     const destPath = path.join(dest, entry.name);
-    if (entry.isDirectory()) copyDir(srcPath, destPath);
+    if (entry.isDirectory()) copyDir(srcPath, destPath, exclude);
     else fs.copyFileSync(srcPath, destPath);
   }
 }
