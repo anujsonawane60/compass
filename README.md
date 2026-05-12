@@ -25,12 +25,12 @@ Built on [OpenClaw](https://openclaw.ai).
 
 | Requirement | Detail |
 |---|---|
-| Linux (Ubuntu 20.04+ / Debian 11+) | Cron scheduling requires Linux |
+| Linux (Ubuntu 20.04+ / Debian 11+) | Cron and service management require Linux |
 | Node.js 18 or higher | Runtime |
-| A Telegram bot token | From [@BotFather](https://t.me/BotFather) on Telegram |
-| Your Telegram user ID | From [@userinfobot](https://t.me/userinfobot) on Telegram |
-| A Slack bot token | From your Slack app settings (starts with `xoxb-`) |
-| An LLM API key | Anthropic or OpenAI |
+| Telegram bot token | From [@BotFather](https://t.me/BotFather) |
+| Your Telegram user ID | From [@userinfobot](https://t.me/userinfobot) |
+| Slack bot token | From your Slack app settings (starts with `xoxb-`) |
+| LLM API key | Anthropic or OpenAI |
 
 ---
 
@@ -39,8 +39,6 @@ Built on [OpenClaw](https://openclaw.ai).
 ```bash
 npm install -g compass-ai
 ```
-
-This installs the `compass` CLI and automatically installs OpenClaw as a dependency.
 
 ---
 
@@ -55,9 +53,10 @@ You will be asked:
 ```
 LLM provider (anthropic / openai) [anthropic]:
 Anthropic API key:
-Telegram bot token:
-Your Telegram user ID:
-Slack bot token:
+Telegram bot token (from @BotFather):
+Your Telegram user ID (from @userinfobot):
+Additional user IDs (comma-separated, or Enter to skip):
+Slack bot token (starts with xoxb-):
 Slack report channel [#standup]:
 Daily standup time (HH:MM, 24h) [09:00]:
 Weekly review day (MON-SUN) [MON]:
@@ -65,23 +64,30 @@ Weekly review time (HH:MM, 24h) [08:00]:
 Your name (for Compass memory):
 ```
 
-Press Enter to accept any default shown in brackets.
+All fields are validated. Press Enter to accept any default shown in brackets.
 
-**What `compass init` creates on your machine:**
+**After init, verify your connections work:**
+
+```bash
+compass test
+```
+
+**What `compass init` creates:**
 
 ```
 ~/.openclaw/
-├── agent.json          ← Compass identity
-├── hooks.json          ← boot, logger, session memory
-├── channels.json       ← Telegram + Slack connection
-├── llm.json            ← your LLM provider and key
+├── agent.json
+├── hooks.json
+├── channels.json
+├── llm.json
 └── compass/
-    ├── boot.md         ← Compass system prompt (generated from your answers)
-    ├── user.md         ← your profile and preferences
-    ├── soul.md         ← Compass personality
-    ├── identity.md     ← Compass role definition
-    ├── tools.md        ← allowed tools
-    ├── skills/         ← extract and report skills
+    ├── boot.md
+    ├── user.md
+    ├── soul.md
+    ├── identity.md
+    ├── tools.md
+    ├── version.json
+    ├── skills/
     └── state/
         ├── tasks.md
         ├── decisions.md
@@ -92,35 +98,85 @@ Press Enter to accept any default shown in brackets.
         └── weekly-summaries/
 ```
 
-On Linux, cron jobs are configured automatically for daily and weekly reports.
+---
+
+## Telegram pairing
+
+After `compass init`, pair your bot:
+
+1. Open Telegram
+2. Search for your bot (the one you created with @BotFather)
+3. Send: `/start`
+4. Send: `hi`
+5. Compass should respond
 
 ---
 
-## Start
+## Running Compass
+
+### Foreground (for testing)
 
 ```bash
-compass start
+compass start       # runs in terminal, Ctrl+C to stop
+compass stop        # stop from another terminal
+compass status      # check if running
 ```
 
-Compass connects to Telegram and Slack and runs in the foreground. To run it as a background service, use a process manager like `pm2` or `systemd`.
+### Background service (recommended for VMs)
+
+```bash
+compass service install     # installs systemd service and starts it
+compass service status      # check service status
+compass service stop        # stop service
+compass service start       # start service
+compass service uninstall   # remove service
+compass logs                # view live logs
+```
 
 ---
 
 ## Commands
 
+### Core
 ```bash
-compass init                      # First-time setup
-compass start                     # Start the agent
-compass report --type daily       # Trigger a daily standup report now
-compass report --type weekly      # Trigger a weekly review report now
-compass                           # Show help
+compass init                       # First-time setup
+compass start                      # Start agent (foreground)
+compass stop                       # Stop running agent
+compass status                     # Show running state and config
+compass report --type daily        # Trigger daily standup now
+compass report --type weekly       # Trigger weekly review now
+```
+
+### Utilities
+```bash
+compass test                       # Test Telegram + Slack connections
+compass logs                       # View agent logs
+compass reset                      # Delete all state and config
+```
+
+### Service (Linux)
+```bash
+compass service install            # Install + start systemd service
+compass service start
+compass service stop
+compass service status
+compass service uninstall
+```
+
+### Maintenance
+```bash
+compass migrate                    # Run pending schema migrations
+compass migrate --dry              # Preview migrations, no changes
+compass rollback                   # Restore from last backup
+compass doctor                     # Full health check
+compass version                    # Show version and schema info
 ```
 
 ---
 
 ## Using Compass in Telegram
 
-Compass is silent by default. Mention it directly to interact:
+Compass is silent by default. Mention it directly:
 
 ```
 @Compass what's blocked?
@@ -137,10 +193,9 @@ Compass is silent by default. Mention it directly to interact:
 Compass posts automatically on your configured schedule:
 
 - **Daily standup** — every day at your configured time
-- **Weekly review** — every Monday (or your configured day) morning
+- **Weekly review** — every Monday (or your configured day)
 
-To trigger a report immediately:
-
+Trigger manually:
 ```bash
 compass report --type daily
 compass report --type weekly
@@ -150,7 +205,7 @@ compass report --type weekly
 
 ## State files
 
-All extracted information is stored as plain markdown files in `~/.openclaw/compass/state/`. You can read, edit, or back them up like any file.
+All extracted information is stored as plain markdown in `~/.openclaw/compass/state/`.
 
 | File | What it stores |
 |---|---|
@@ -162,21 +217,14 @@ All extracted information is stored as plain markdown files in `~/.openclaw/comp
 
 ---
 
-## Re-running setup
-
-`compass init` is safe to re-run. It overwrites existing config with your new answers.
-
-```bash
-compass init
-```
-
----
-
 ## Updating
 
 ```bash
 npm install -g compass-ai@latest
+compass migrate
 ```
+
+Always run `compass migrate` after updating — it upgrades your state files safely (with automatic backup).
 
 ---
 
@@ -184,11 +232,13 @@ npm install -g compass-ai@latest
 
 | Problem | Fix |
 |---|---|
-| `compass: command not found` | Run `npm install -g compass-ai` again |
+| `compass: command not found` | `npm install -g compass-ai` |
 | Telegram bot not responding | Send `/start` to your bot first, then `hi` |
-| Slack not posting | Verify your `SLACK_BOT_TOKEN` and that the bot is added to the channel |
-| Cron not firing | Run `crontab -l` to verify entries; check server timezone |
-| OpenClaw not found after install | Run `npm install -g openclaw` manually |
+| Slack not posting | Run `compass test` to check the connection |
+| Token validation fails in init | Double-check the token format; re-run `compass init` |
+| Cron not firing | Run `crontab -l` to verify; check server timezone |
+| OpenClaw not found | `npm install -g openclaw` |
+| Schema outdated warning | Run `compass migrate` |
 
 ---
 
@@ -204,4 +254,4 @@ npm install -g compass-ai@latest
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE)
