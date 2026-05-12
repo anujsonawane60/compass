@@ -8,6 +8,15 @@ Built on [OpenClaw](https://openclaw.ai).
 
 ---
 
+## Detailed guides
+
+| Guide | What it covers |
+|---|---|
+| [Telegram setup and usage](telegram.md) | Create bot, pair it, commands, extraction, data flow |
+| [Slack setup and usage](slack.md) | Create app, add bot, report formats, scheduling, troubleshooting |
+
+---
+
 ## What Compass does
 
 | Capability | Detail |
